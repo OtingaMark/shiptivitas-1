@@ -9,12 +9,15 @@ export default class Board extends React.Component {
     super(props);
     const clients = this.getClients();
     this.state = {
-      clients: {
-        backlog: clients.filter(client => !client.status || client.status === 'backlog'),
-        inProgress: clients.filter(client => client.status && client.status === 'in-progress'),
-        complete: clients.filter(client => client.status && client.status === 'complete'),
-      }
-    }
+  clients: {
+    backlog: clients.map(client => ({
+      ...client,
+      status: 'backlog',
+    })),
+    inProgress: [],
+    complete: [],
+  }
+};
     this.swimlanes = {
       backlog: React.createRef(),
       inProgress: React.createRef(),
