@@ -7,23 +7,69 @@ import './Board.css';
 export default class Board extends React.Component {
   constructor(props) {
     super(props);
+
     const clients = this.getClients();
+
+    // All 20 shipping requests start in Backlog.
     this.state = {
-  clients: {
-    backlog: clients.map(client => ({
-      ...client,
-      status: 'backlog',
-    })),
-    inProgress: [],
-    complete: [],
-  }
-};
+      clients: {
+        backlog: clients.map(client => ({
+          ...client,
+          status: 'backlog',
+        })),
+        inProgress: [],
+        complete: [],
+      },
+    };
+
+    // References to the three columns.
     this.swimlanes = {
       backlog: React.createRef(),
       inProgress: React.createRef(),
       complete: React.createRef(),
-    }
+    };
+
+    this.drake = null;
+    this.handleDrop = this.handleDrop.bind(this);
   }
+
+  // Initialise Dragula after the columns appear in the DOM.
+  componentDidMount() {
+    const containers = Object.keys(this.swimlanes).map(
+      lane => this.swimlanes[lane].current
+    );
+
+    this.drake = Dragula(containers, { revertOnSpill: true });
+    this.drake.on('drag', card => {
+      this.originalSibling = card.nextSibling;
+    });
+    this.drake.on('drop', this.handleDrop);
+  }
+
+  componentWillUnmount() {
+    this.drake.destroy();
+  }
+
+  handleDrop(card, target, source) {
+    const lanes = Object.keys(this.swimlanes);
+    const from = lanes.find(lane => this.swimlanes[lane].current === source);
+    const to = lanes.find(lane => this.swimlanes[lane].current === target);
+    const index = Array.from(target.children).indexOf(card);
+    const id = card.dataset.id;
+
+    // Undo Dragula's move so React can reconcile from the original DOM tree.
+    source.insertBefore(card, this.originalSibling);
+
+    this.setState(({ clients }) => {
+      const origin = clients[from].slice();
+      const [client] = origin.splice(origin.findIndex(item => item.id === id), 1);
+      const destination = from === to ? origin : clients[to].slice();
+      const status = to === 'inProgress' ? 'in-progress' : to;
+      destination.splice(index, 0, { ...client, status });
+      return { clients: { ...clients, [from]: origin, [to]: destination } };
+    });
+  }
+
   getClients() {
     return [
       ['1','Stark, White and Abbott','Cloned Optimal Architecture', 'in-progress'],
